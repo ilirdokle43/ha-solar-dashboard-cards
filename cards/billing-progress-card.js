@@ -38,6 +38,14 @@ class BillingProgressCard extends HTMLElement {
     this._build();
   }
 
+  static getConfigElement() {
+    return document.createElement("billing-progress-card-editor");
+  }
+
+  static getStubConfig() {
+    return { import_entity: "", export_entity: "" };
+  }
+
   set hass(hass) {
     this._hass = hass;
     if (!this.config) return;
@@ -249,6 +257,86 @@ class BillingProgressCard extends HTMLElement {
     this._els.netValue.classList.toggle("positive", difference >= 0);
     this._els.netValue.classList.toggle("negative", difference < 0);
   }
+}
+
+/*
+ * Visual editor: lets you pick entities and options from the Lovelace UI
+ * instead of hand-writing YAML. Uses Home Assistant's built-in <ha-form>.
+ */
+class BillingProgressCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._updateForm();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateForm();
+  }
+
+  connectedCallback() {
+    this._updateForm();
+  }
+
+  _schema() {
+    return [
+      { name: "import_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "export_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "icon", selector: { icon: {} } },
+          { name: "reset_day", selector: { number: { min: 1, max: 28, mode: "box" } } },
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
+        ],
+      },
+    ];
+  }
+
+  _computeLabel(schema) {
+    const labels = {
+      import_entity: "Import Entity",
+      export_entity: "Export Entity",
+      title: "Title",
+      icon: "Icon",
+      reset_day: "Billing Reset Day (1-28)",
+      unit: "Unit",
+      decimals: "Decimals",
+    };
+    return labels[schema.name] || schema.name;
+  }
+
+  _updateForm() {
+    if (!this._hass || !this._config) return;
+
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (schema) => this._computeLabel(schema);
+      this._form.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.value;
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          })
+        );
+      });
+      this.appendChild(this._form);
+    }
+
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = this._schema();
+  }
+}
+
+if (!customElements.get("billing-progress-card-editor")) {
+  customElements.define("billing-progress-card-editor", BillingProgressCardEditor);
 }
 
 if (!customElements.get("billing-progress-card")) {

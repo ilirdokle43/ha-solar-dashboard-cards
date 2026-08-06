@@ -42,6 +42,14 @@ class YoyMonthlyCard extends HTMLElement {
     this._build();
   }
 
+  static getConfigElement() {
+    return document.createElement("yoy-monthly-card-editor");
+  }
+
+  static getStubConfig() {
+    return { entity: "" };
+  }
+
   set hass(hass) {
     this._hass = hass;
     if (!this.config) return;
@@ -300,6 +308,84 @@ class YoyMonthlyCard extends HTMLElement {
       `;
     }).join("");
   }
+}
+
+/*
+ * Visual editor: lets you pick the entity and options from the Lovelace UI
+ * instead of hand-writing YAML. Uses Home Assistant's built-in <ha-form>.
+ */
+class YoyMonthlyCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._updateForm();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateForm();
+  }
+
+  connectedCallback() {
+    this._updateForm();
+  }
+
+  _schema() {
+    return [
+      { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
+          { name: "current_color", selector: { text: {} } },
+          { name: "previous_color", selector: { text: {} } },
+        ],
+      },
+    ];
+  }
+
+  _computeLabel(schema) {
+    const labels = {
+      entity: "Energy Entity",
+      title: "Title",
+      unit: "Unit",
+      decimals: "Decimals",
+      current_color: "This Year Color",
+      previous_color: "Last Year Color",
+    };
+    return labels[schema.name] || schema.name;
+  }
+
+  _updateForm() {
+    if (!this._hass || !this._config) return;
+
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (schema) => this._computeLabel(schema);
+      this._form.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.value;
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          })
+        );
+      });
+      this.appendChild(this._form);
+    }
+
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = this._schema();
+  }
+}
+
+if (!customElements.get("yoy-monthly-card-editor")) {
+  customElements.define("yoy-monthly-card-editor", YoyMonthlyCardEditor);
 }
 
 if (!customElements.get("yoy-monthly-card")) {

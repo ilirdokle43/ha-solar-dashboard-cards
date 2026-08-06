@@ -51,6 +51,14 @@ class SolarRecordsCard extends HTMLElement {
     this._build();
   }
 
+  static getConfigElement() {
+    return document.createElement("solar-records-card-editor");
+  }
+
+  static getStubConfig() {
+    return { entity: "", today_entity: "" };
+  }
+
   set hass(hass) {
     this._hass = hass;
 
@@ -725,6 +733,86 @@ class SolarRecordsCard extends HTMLElement {
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
   }
+}
+
+/*
+ * Visual editor: lets you pick entities and options from the Lovelace UI
+ * instead of hand-writing YAML. Uses Home Assistant's built-in <ha-form>.
+ */
+class SolarRecordsCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._updateForm();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateForm();
+  }
+
+  connectedCallback() {
+    this._updateForm();
+  }
+
+  _schema() {
+    return [
+      { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "today_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "icon", selector: { icon: {} } },
+          { name: "cycle_day", selector: { number: { min: 1, max: 28, mode: "box" } } },
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
+        ],
+      },
+    ];
+  }
+
+  _computeLabel(schema) {
+    const labels = {
+      entity: "Lifetime Production Entity",
+      today_entity: "Today's Production Entity",
+      title: "Title",
+      icon: "Icon",
+      cycle_day: "Billing Reset Day (1-28)",
+      unit: "Unit",
+      decimals: "Decimals",
+    };
+    return labels[schema.name] || schema.name;
+  }
+
+  _updateForm() {
+    if (!this._hass || !this._config) return;
+
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (schema) => this._computeLabel(schema);
+      this._form.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.value;
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          })
+        );
+      });
+      this.appendChild(this._form);
+    }
+
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = this._schema();
+  }
+}
+
+if (!customElements.get("solar-records-card-editor")) {
+  customElements.define("solar-records-card-editor", SolarRecordsCardEditor);
 }
 
 if (!customElements.get("solar-records-card")) {

@@ -43,6 +43,19 @@ class SolarSelfConsumptionCard extends HTMLElement {
     this._build();
   }
 
+  static getConfigElement() {
+    return document.createElement("solar-self-consumption-card-editor");
+  }
+
+  static getStubConfig() {
+    return {
+      production_entity: "",
+      self_consumption_entity: "",
+      export_entity: "",
+      percent_entity: "",
+    };
+  }
+
   set hass(hass) {
     this._hass = hass;
     if (!this.config) return;
@@ -328,6 +341,93 @@ class SolarSelfConsumptionCard extends HTMLElement {
     div.textContent = value ?? "";
     return div.innerHTML;
   }
+}
+
+/*
+ * Visual editor: lets you pick entities and options from the Lovelace UI
+ * instead of hand-writing YAML. Uses Home Assistant's built-in <ha-form>.
+ */
+class SolarSelfConsumptionCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._updateForm();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateForm();
+  }
+
+  connectedCallback() {
+    this._updateForm();
+  }
+
+  _schema() {
+    return [
+      { name: "production_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "self_consumption_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "export_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "percent_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
+          { name: "high_threshold", selector: { number: { min: 0, max: 100, mode: "box" } } },
+          { name: "mid_threshold", selector: { number: { min: 0, max: 100, mode: "box" } } },
+        ],
+      },
+    ];
+  }
+
+  _computeLabel(schema) {
+    const labels = {
+      production_entity: "Production Entity",
+      self_consumption_entity: "Self Consumption Entity",
+      export_entity: "Export Entity",
+      percent_entity: "Self Consumption % Entity",
+      title: "Title",
+      unit: "Unit",
+      decimals: "Decimals",
+      high_threshold: "Green Threshold (%)",
+      mid_threshold: "Yellow Threshold (%)",
+    };
+    return labels[schema.name] || schema.name;
+  }
+
+  _updateForm() {
+    if (!this._hass || !this._config) return;
+
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (schema) => this._computeLabel(schema);
+      this._form.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.value;
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          })
+        );
+      });
+      this.appendChild(this._form);
+    }
+
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = this._schema();
+  }
+}
+
+if (!customElements.get("solar-self-consumption-card-editor")) {
+  customElements.define(
+    "solar-self-consumption-card-editor",
+    SolarSelfConsumptionCardEditor
+  );
 }
 
 if (!customElements.get("solar-self-consumption-card")) {

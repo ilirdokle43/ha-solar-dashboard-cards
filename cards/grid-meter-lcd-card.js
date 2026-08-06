@@ -61,6 +61,14 @@ class GridMeterLcdCard extends HTMLElement {
     this._build();
   }
 
+  static getConfigElement() {
+    return document.createElement("grid-meter-lcd-card-editor");
+  }
+
+  static getStubConfig() {
+    return { import_entity: "", export_entity: "" };
+  }
+
   set hass(hass) {
     this._hass = hass;
     if (!this.config) return;
@@ -418,6 +426,100 @@ class GridMeterLcdCard extends HTMLElement {
     const number = Number(value);
     return Number.isFinite(number) ? number : NaN;
   }
+}
+
+/*
+ * Visual editor: lets you pick entities and options from the Lovelace UI
+ * instead of hand-writing YAML. Uses Home Assistant's built-in <ha-form>.
+ */
+class GridMeterLcdCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._updateForm();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._updateForm();
+  }
+
+  connectedCallback() {
+    this._updateForm();
+  }
+
+  _schema() {
+    return [
+      { name: "import_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "export_entity", required: true, selector: { entity: { domain: "sensor" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "import_label", selector: { text: {} } },
+          { name: "export_label", selector: { text: {} } },
+          { name: "import_obis", selector: { text: {} } },
+          { name: "export_obis", selector: { text: {} } },
+        ],
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "unit", selector: { text: {} } },
+          { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
+          { name: "digits", selector: { number: { min: 1, max: 16, mode: "box" } } },
+          { name: "animate", selector: { boolean: {} } },
+        ],
+      },
+    ];
+  }
+
+  _computeLabel(schema) {
+    const labels = {
+      import_entity: "Import Entity",
+      export_entity: "Export Entity",
+      title: "Title",
+      import_label: "Import Label",
+      export_label: "Export Label",
+      import_obis: "Import OBIS Code",
+      export_obis: "Export OBIS Code",
+      unit: "Unit",
+      decimals: "Decimals",
+      digits: "Digit Count",
+      animate: "Animate Digits",
+    };
+    return labels[schema.name] || schema.name;
+  }
+
+  _updateForm() {
+    if (!this._hass || !this._config) return;
+
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (schema) => this._computeLabel(schema);
+      this._form.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        this._config = ev.detail.value;
+        this.dispatchEvent(
+          new CustomEvent("config-changed", {
+            detail: { config: this._config },
+            bubbles: true,
+            composed: true,
+          })
+        );
+      });
+      this.appendChild(this._form);
+    }
+
+    this._form.hass = this._hass;
+    this._form.data = this._config;
+    this._form.schema = this._schema();
+  }
+}
+
+if (!customElements.get("grid-meter-lcd-card-editor")) {
+  customElements.define("grid-meter-lcd-card-editor", GridMeterLcdCardEditor);
 }
 
 if (!customElements.get("grid-meter-lcd-card")) {
