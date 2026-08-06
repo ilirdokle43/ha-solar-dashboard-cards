@@ -1,6 +1,8 @@
 # HA Solar Dashboard Cards
 
-A set of custom Lovelace cards for [Home Assistant](https://www.home-assistant.io/), built for a solar + grid monitoring dashboard. No build step, no dependencies — each card is a single self-contained JavaScript file (plain `HTMLElement`, no framework), so you can drop it straight into `config/www` and register it as a Lovelace resource.
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+
+A set of custom Lovelace cards for [Home Assistant](https://www.home-assistant.io/), built for a solar + grid monitoring dashboard. No build step, no dependencies — each card is a single self-contained JavaScript file (plain `HTMLElement`, no framework).
 
 Also includes a small template-sensor package (`packages/solar_self_consumption.yaml`) for calculating solar self-consumption.
 
@@ -8,14 +10,27 @@ Also includes a small template-sensor package (`packages/solar_self_consumption.
 
 | File | Registers | What it does |
 |---|---|---|
-| [`cards/grid-meter-lcd-card.js`](cards/grid-meter-lcd-card.js) | `custom:grid-meter-lcd-card` | Digital utility-meter style LCD readout (DSEG7 font) for grid import/export totals. |
-| [`cards/billing-progress-card.js`](cards/billing-progress-card.js) | `custom:billing-progress-card` | Progress bar showing how far through the current billing cycle you are, plus import/export/net summary. |
-| [`cards/yoy-monthly-card.js`](cards/yoy-monthly-card.js) | `custom:yoy-monthly-card` | Year-over-year bar chart (Jan–Dec): this year vs. last year, month by month, for any cumulative energy sensor. |
-| [`cards/solar-self-consumption-card.js`](cards/solar-self-consumption-card.js) | `custom:solar-self-consumption-card` | Solar produced / self-consumed / exported tiles, plus a color-coded self-consumption percentage bar. |
-| [`cards/solar-records-card.js`](cards/solar-records-card.js) | `custom:solar-records-card` | Tracks your best solar day and best solar billing-cycle month, each with a progress bar toward the record. |
-| [`cards/solar-trend-card.js`](cards/solar-trend-card.js) | `custom:solar-trend-card` | Compares today's cumulative solar production curve against your best day at the same time of day, with pace/projection stats. |
+| [`grid-meter-lcd-card.js`](grid-meter-lcd-card.js) | `custom:grid-meter-lcd-card` | Digital utility-meter style LCD readout (DSEG7 font) for grid import/export totals. |
+| [`billing-progress-card.js`](billing-progress-card.js) | `custom:billing-progress-card` | Progress bar showing how far through the current billing cycle you are, plus import/export/net summary. |
+| [`yoy-monthly-card.js`](yoy-monthly-card.js) | `custom:yoy-monthly-card` | Year-over-year bar chart (Jan–Dec): this year vs. last year, month by month, for any cumulative energy sensor. |
+| [`solar-self-consumption-card.js`](solar-self-consumption-card.js) | `custom:solar-self-consumption-card` | Solar produced / self-consumed / exported tiles, plus a color-coded self-consumption percentage bar. |
+| [`solar-records-card.js`](solar-records-card.js) | `custom:solar-records-card` | Tracks your best solar day and best solar billing-cycle month, each with a progress bar toward the record. |
+| [`solar-trend-card.js`](solar-trend-card.js) | `custom:solar-trend-card` | Compares today's cumulative solar production curve against your best day at the same time of day, with pace/projection stats. |
+
+Every card also has a visual editor (entity pickers, etc.) — click a card's ⋮ menu → **Edit** in the dashboard UI instead of hand-writing YAML.
 
 ## Installation
+
+### Option A — HACS (recommended)
+
+This repo isn't in the default HACS store, so add it as a **custom repository**:
+
+1. HACS → the **⋮** menu (top right) → **Custom repositories**.
+2. Repository: `https://github.com/ilirdokle43/ha-solar-dashboard-cards`, Type: **Dashboard**.
+3. Click **Add**, then find "HA Solar Dashboard Cards" in HACS and **Download** it.
+4. HACS adds all 6 cards as Lovelace resources automatically. Add a card to a dashboard view using the YAML configs below (or the card's own visual editor).
+
+### Option B — Manual
 
 1. Copy the card file(s) you want into `<config>/www/` on your Home Assistant instance.
 2. Go to **Settings → Dashboards → ⋮ → Resources**, and add each file as a **JavaScript module**:
