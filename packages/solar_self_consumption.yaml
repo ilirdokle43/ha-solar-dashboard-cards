@@ -1,0 +1,109 @@
+# =============================================================================
+# Solar Self-Consumption Package
+# -----------------------------------------------------------------------------
+# Calculates how much of today's solar production is consumed directly by the
+# house instead of being exported to the grid.
+#
+#   Self Consumption (kWh) = min(Solar Production, House Consumption)
+#   Self Consumption (%)   = Self Consumption / Solar Production * 100
+#   Exported (kWh, est.)   = max(0, Solar Production - House Consumption)
+#
+# Why min(production, consumption) instead of production - export:
+#   - If production >= consumption: every kWh consumed came from solar, so
+#     self-consumption = consumption, and the surplus (production -
+#     consumption) is what was exported.
+#   - If production < consumption: every kWh produced was used on-site (none
+#     exported), so self-consumption = production, and the shortfall was
+#     imported from the grid instead.
+#   This is mathematically identical to "production - export" whenever a
+#   clean daily export sensor is available. This system's only export sensor
+#   (sensor.grid_energy_exported) is a slow-updating LIFETIME integral with no
+#   native daily reset, so it's more reliable to compute everything from the
+#   two live, natively daily-resetting sensors below instead.
+#
+# This is a Home Assistant "package" file, auto-merged via the existing
+#   homeassistant:
+#     packages: !include_dir_named integrations
+# entry in configuration.yaml. It is self-contained: nothing else needs to be
+# edited, and removing this file removes everything it creates.
+#
+# -----------------------------------------------------------------------------
+# Source sensors on this system
+# -----------------------------------------------------------------------------
+#   sensor.pv_energy_today   -> today's solar production (kWh)
+#   sensor.consuming_energy  -> today's house consumption (kWh)
+#
+# Both are native "total_increasing" registers reported directly by the
+# inverter/monitoring integration and reset themselves at midnight at the
+# source. That means they need no Utility Meter helper, and these templates
+# are already correct immediately after a Home Assistant restart or a
+# midnight reset -- there is no persisted counter of our own to lose.
+# =============================================================================
+template:
+  - sensor:
+      # -----------------------------------------------------------------
+      # Solar Self Consumption Energy (kWh)
+      # -----------------------------------------------------------------
+      - name: "Solar Self Consumption Energy"
+        unique_id: solar_self_consumption_energy
+        icon: mdi:home-import-outline
+        device_class: energy
+        # "measurement" is correct here (not total_increasing): this is a
+        # live-recomputed value, not an accumulating counter of its own.
+        state_class: measurement
+        unit_of_measurement: "kWh"
+
+        # Stay unavailable (instead of erroring or showing 0) until both
+        # source sensors have a real numeric state. This is what prevents
+        # template warnings/errors during startup or a source outage.
+        availability: >-
+          {{ states('sensor.pv_energy_today') not in ['unknown', 'unavailable', 'none', None]
+             and states('sensor.consuming_energy') not in ['unknown', 'unavailable', 'none', None] }}
+
+        state: >-
+          {% set production = states('sensor.pv_energy_today') | float(0) %}
+          {% set consumption = states('sensor.consuming_energy') | float(0) %}
+          {{ [production, consumption] | min | round(1) }}
+
+      # -----------------------------------------------------------------
+      # Solar Self Consumption Percentage (%)
+      # -----------------------------------------------------------------
+      - name: "Solar Self Consumption Percent"
+        unique_id: solar_self_consumption_percent
+        icon: mdi:percent-circle-outline
+        state_class: measurement
+        unit_of_measurement: "%"
+
+        availability: >-
+          {{ states('sensor.pv_energy_today') not in ['unknown', 'unavailable', 'none', None]
+             and states('sensor.consuming_energy') not in ['unknown', 'unavailable', 'none', None] }}
+
+        state: >-
+          {% set production = states('sensor.pv_energy_today') | float(0) %}
+          {% set consumption = states('sensor.consuming_energy') | float(0) %}
+          {% set self_consumption = [production, consumption] | min %}
+          {# Explicit divide-by-zero guard, per spec: 0% when there is no
+             production yet, instead of a template error #}
+          {{ (self_consumption / production * 100) | round(1) if production > 0 else 0 }}
+
+      # -----------------------------------------------------------------
+      # Solar Export Estimated (kWh) -- feeds the "Exported" tile on the
+      # dashboard card. Whatever today's production exceeds today's
+      # consumption by has gone to the grid; clamped at zero for the
+      # (consumption > production) case.
+      # -----------------------------------------------------------------
+      - name: "Solar Export Estimated"
+        unique_id: solar_export_estimated
+        icon: mdi:transmission-tower-export
+        device_class: energy
+        state_class: measurement
+        unit_of_measurement: "kWh"
+
+        availability: >-
+          {{ states('sensor.pv_energy_today') not in ['unknown', 'unavailable', 'none', None]
+             and states('sensor.consuming_energy') not in ['unknown', 'unavailable', 'none', None] }}
+
+        state: >-
+          {% set production = states('sensor.pv_energy_today') | float(0) %}
+          {% set consumption = states('sensor.consuming_energy') | float(0) %}
+          {{ [production - consumption, 0] | max | round(1) }}
