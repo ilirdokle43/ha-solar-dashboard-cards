@@ -28,7 +28,7 @@ This repo isn't in the default HACS store, so add it as a **custom repository**:
 1. HACS → the **⋮** menu (top right) → **Custom repositories**.
 2. Repository: `https://github.com/ilirdokle43/ha-solar-dashboard-cards`, Type: **Dashboard**.
 3. Click **Add**, then find "HA Solar Dashboard Cards" in HACS and **Download** it.
-4. HACS adds all 6 cards as Lovelace resources automatically. Add a card to a dashboard view using the YAML configs below (or the card's own visual editor).
+4. HACS registers one Lovelace resource (`ha-solar-dashboard-cards.js`), which loads all 6 cards for you — you don't need to add each one separately. Add a card to a dashboard view using the YAML configs below (or the card's own visual editor).
 
 ### Option B — Manual
 
