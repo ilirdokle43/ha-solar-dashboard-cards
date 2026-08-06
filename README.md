@@ -148,6 +148,28 @@ homeassistant:
 ```
 ...and place the file in a `packages/` folder next to `configuration.yaml`. A full Home Assistant restart is *not* required — template-only packages can be reloaded via **Developer Tools → YAML → All YAML configuration**.
 
+## What is the "Bank"? (Net metering in Albania)
+
+The **Billing Progress** and **Grid Meter Readings** cards (and the "Bank" figure on a solar+grid dashboard built for Albania) are built around a specific compensation scheme for rooftop solar, so it's worth explaining what's actually being measured.
+
+### The general idea
+
+A grid-tied solar system rarely produces exactly what a household consumes at any given moment — some hours it exports surplus to the grid, other hours (nights, cloudy days) it imports from the grid. **Net metering** reconciles the two: instead of paying full retail price for every imported kWh and getting nothing for exported kWh, your exports are credited in kWh and used to offset future imports. That running, unspent credit balance is the "**Bank**" — it's literally a bank account denominated in kWh instead of currency: you deposit (export) surplus solar energy, and withdraw (import) from it later instead of paying for grid power.
+
+### How it works in Albania
+
+Albania's prosumer scheme is regulated by **ERE** (Enti Rregullator i Energjisë — the Albanian Energy Regulatory Authority) and implemented by **OSHEE** (Operatori i Shpërndarjes së Energjisë Elektrike), the distribution operator, under **Law 24/2023**:
+
+- **Who qualifies**: households, businesses, and public entities with rooftop solar (or wind) up to 500 kW can register as "prosumers" (producer + consumer). Installations are grouped into three categories by capacity — 0–10 kWp (no approved project required), 11–50 kWp, and 51–500 kWp.
+- **Metering**: a bidirectional meter tracks energy imported from the grid and energy exported to it separately (this is exactly what `sensor.grid_import_total` / `sensor.grid_export_total` — the two LCD readouts on the Grid Meter Readings card — represent).
+- **Netting**: OSHEE nets exported against imported energy for each metering point, with a running balance calculated monthly and a final reconciliation ("true-up") **annually**. Surplus you export today can offset consumption in a later month within that annual cycle — that's the "Bank" balance.
+- **Billing cycle**: this is why the Billing Progress card tracks a rolling cycle (e.g. resetting on the 25th of each month) rather than a plain calendar month — it mirrors how OSHEE periodically bills/nets a prosumer account rather than a strict Jan 1–Dec 31 window.
+- **A scheme in transition**: Albania is moving from classic **net metering** (1:1 kWh crediting) to **net billing** (surplus valued at a market/credit price rather than a straight kWh-for-kWh swap), planned to take effect **from January 1, 2027**. If you're using these cards after that date, double-check with OSHEE/ERE whether your "Bank" should still be read as raw kWh or as a monetary credit — the dashboard as built here assumes the kWh-based net-metering model.
+
+If you're outside Albania, the same cards still work — just point `import_entity`/`export_entity` at whatever your own utility's net-metering (or net-billing) meters report; the concept of a running kWh credit balance is common to most residential solar-compensation schemes, not unique to Albania.
+
+Sources: [Albania launches net metering for solar PV prosumers](https://balkangreenenergynews.com/albania-launches-net-metering-for-solar-pv-prosumers/), [OSHEE — Vetëprodhuesit](https://oshee.al/veteprodhuesit/), [Fotovoltaikët, ndryshon skema për vetëprodhuesit — Monitor](https://monitor.al/fotovoltaiket-ndryshon-skema-per-veteprodhuesit-kompensimi-kalon-nga-kwh-te-ai-ne-kredit/), [Draft-ligji i ri, skema e faturimit vjetor neto — Monitor](https://monitor.al/draft-ligji-i-ri-avantazhet-qe-sjell-ne-treg-skema-e-faturimit-vjetor-neto-2/)
+
 ## Notes
 
 - All cards are dependency-free vanilla `HTMLElement`s — no Lit, no build step, no npm install. Just static files.
